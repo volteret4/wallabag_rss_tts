@@ -19,6 +19,7 @@ import shutil
 import tempfile
 import subprocess
 import asyncio
+import time
 from xml.etree.ElementTree import Element, SubElement, tostring
 from xml.dom import minidom
 
@@ -57,6 +58,16 @@ def extract_youtube_urls(html_content):
     return youtube_urls
 
 
+# Mensajes de yt-dlp de vídeos que ya no existen o no se pueden ver: no tiene
+# sentido avisar de ellos como error cada día.
+YT_NO_DISPONIBLE = re.compile(
+    r"video is not available|video unavailable|private video|has been removed|"
+    r"account associated with this video has been terminated|video has been removed",
+    re.IGNORECASE,
+)
+YT_OMITIDO = "omitido"
+
+
 def download_youtube_audio(url, output_dir, title_prefix="yt_audio"):
     """
     Descarga el audio de un video de YouTube usando yt-dlp
@@ -81,8 +92,19 @@ def download_youtube_audio(url, output_dir, title_prefix="yt_audio"):
             url
         ]
 
-        # Ejecutar yt-dlp
-        result = subprocess.run(cmd, capture_output=True, text=True)
+        # Ejecutar yt-dlp. Un 403 o «Requested format is not available»
+        # suelen ser pasajeros: se reintenta una vez. Si el vídeo ya no existe
+        # (borrado, privado...) no es un fallo nuestro: se omite sin avisar.
+        for intento in range(2):
+            result = subprocess.run(cmd, capture_output=True, text=True)
+            if result.returncode == 0 or YT_NO_DISPONIBLE.search(result.stderr or ""):
+                break
+            if intento == 0:
+                time.sleep(10)
+
+        if result.returncode != 0 and YT_NO_DISPONIBLE.search(result.stderr or ""):
+            print(f"  ⏭ Vídeo de YouTube ya no disponible, se omite: {url}")
+            return YT_OMITIDO
 
         if result.returncode == 0:
             # Buscar el archivo descargado
@@ -346,6 +368,30 @@ class ArticleToMP3Converter:
             print(f"ÃƒÂ¢Ã…Â¡Ã‚Â  Error al detectar idioma: {e}")
             return None
 
+    def _translate_chunk(self, translator, text, source_lang, target_lang):
+        """Traduce un trozo (<5000 caracteres) con Google.
+
+        Primero usa el endpoint translate.googleapis.com (client=gtx): el que
+        usa deep-translator (translate.google.com/m) devuelve 429 con captcha
+        a la IP del servidor en todas las consultas. Si gtx falla, prueba
+        deep-translator; si también falla, la excepción llega a translate_text.
+        """
+        try:
+            r = requests.post(
+                "https://translate.googleapis.com/translate_a/single",
+                params={"client": "gtx", "sl": source_lang, "tl": target_lang, "dt": "t"},
+                data={"q": text},
+                timeout=30,
+            )
+            r.raise_for_status()
+            translated = "".join(seg[0] for seg in r.json()[0] if seg and seg[0])
+            if translated.strip():
+                return translated
+            raise ValueError("respuesta vacía")
+        except Exception as e:
+            print(f"  Traductor gtx no disponible ({e}); probando deep-translator")
+            return translator.translate(text)
+
     def translate_text(self, text, source_lang, target_lang):
         """Traduce el texto del idioma origen al idioma destino"""
         try:
@@ -374,7 +420,7 @@ class ArticleToMP3Converter:
             # Si cabe en una sola consulta
             if num_chunks == 1:
                 print(f"ÃƒÂ°Ã…Â¸Ã¢â‚¬Å“Ã‚Â Traduciendo en 1 consulta ({original_length} caracteres)...")
-                translated = translator.translate(text)
+                translated = self._translate_chunk(translator, text, source_lang, target_lang)
                 print(f"ÃƒÂ¢Ã…â€œÃ¢â‚¬Å“ TraducciÃƒÆ’Ã‚Â³n completada ({len(translated)} caracteres)")
                 return translated
 
@@ -414,7 +460,7 @@ class ArticleToMP3Converter:
                 translated_chunks = []
                 for idx, chunk in enumerate(chunks, 1):
                     print(f"  Parte {idx}/{num_chunks}: {len(chunk)} caracteres...")
-                    translated_chunk = translator.translate(chunk)
+                    translated_chunk = self._translate_chunk(translator, chunk, source_lang, target_lang)
                     translated_chunks.append(translated_chunk)
 
                 # Unir las traducciones con un espacio
@@ -697,6 +743,8 @@ class ArticleToMP3Converter:
             for i, url in enumerate(youtube_urls, 1):
                 print(f"    Descargando video {i}/{len(youtube_urls)}...")
                 yt_audio = download_youtube_audio(url, temp_dir, f"yt_{i}")
+                if yt_audio == YT_OMITIDO:
+                    continue
                 if yt_audio and os.path.exists(yt_audio):
                     audio_parts.append(yt_audio)
                 else:
