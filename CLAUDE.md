@@ -13,12 +13,12 @@ la web) y `articles_to_mp3.py` (cron diario, ver más abajo); `convert_url.py`
 convierte una URL suelta. `server.py` los lanza como subprocesos, todos
 deben vivir en el mismo directorio (`WORK_DIR`) — ver más abajo.
 
-## Docker (repeat-one) vs despliegue nativo
+## Docker (tumtumpa) vs despliegue nativo
 
 Hasta 2026-08 esto corría **fuera de Docker**, como servicio systemd
 (`podcast-tts-web.service`) + una entrada de crontab para la conversión
 diaria, en `~/contenedores/podcast-tts` en el host. Ya está migrado a
-Docker como submodule de `repeat-one` (`services/podcast_tts`), pero con
+Docker como submodule de `tumtumpa` (`services/podcast_tts`), pero con
 una particularidad importante:
 
 **El código va en la imagen (`COPY . .`), pero los datos reales se montan
@@ -41,7 +41,7 @@ cambios si hiciera falta.
 
 Antes una entrada de `crontab` (`0 17 * * * ... articles_to_mp3.py
 --source freshrss --tts edge --language es --generate-feed --config
-config.json --mark-as-read`). En `repeat-one` es un
+config.json --mark-as-read`). En `tumtumpa` es un
 `ofelia.job-exec` en `docker-compose.yml`, mismo patrón que el resto de
 servicios del proyecto.
 
