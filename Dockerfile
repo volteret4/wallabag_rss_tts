@@ -7,6 +7,10 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/* \
     && update-ca-certificates
 
+# yt-dlp necesita un runtime de JavaScript (deno) para YouTube: sin él
+# faltan formatos y muchas descargas acaban en «HTTP Error 403: Forbidden».
+COPY --from=denoland/deno:bin /deno /usr/local/bin/deno
+
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 

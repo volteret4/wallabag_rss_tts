@@ -93,14 +93,15 @@ def download_youtube_audio(url, output_dir, title_prefix="yt_audio"):
         ]
 
         # Ejecutar yt-dlp. Un 403 o «Requested format is not available»
-        # suelen ser pasajeros: se reintenta una vez. Si el vídeo ya no existe
+        # suelen ser pasajeros: se reintenta dos veces. Si el vídeo ya no existe
         # (borrado, privado...) no es un fallo nuestro: se omite sin avisar.
-        for intento in range(2):
+        esperas = (10, 30)
+        for intento in range(len(esperas) + 1):
             result = subprocess.run(cmd, capture_output=True, text=True)
             if result.returncode == 0 or YT_NO_DISPONIBLE.search(result.stderr or ""):
                 break
-            if intento == 0:
-                time.sleep(10)
+            if intento < len(esperas):
+                time.sleep(esperas[intento])
 
         if result.returncode != 0 and YT_NO_DISPONIBLE.search(result.stderr or ""):
             print(f"  ⏭ Vídeo de YouTube ya no disponible, se omite: {url}")
