@@ -1,6 +1,8 @@
-# Sistema de Podcast TTS - Docker 🐳
+# wallabag_rss_tts
 
 Sistema completo de podcast personal usando Docker. Convierte artículos de FreshRSS y Wallabag a MP3 y genera un feed RSS accesible desde AntennaPod.
+
+**[Instalación](#instalación)** · **[Uso](#uso)** · [Documentación](https://volteret4.github.io/docs/proyectos/wallabag_rss_tts/)
 
 ## 🚀 Inicio Rápido (5 minutos)
 
@@ -94,7 +96,9 @@ environment:
   - DEFAULT_VOICE=es-ES-AlvaroNeural
 ```
 
-## 🎮 Uso
+## Uso
+
+Añade el feed a tu app de podcasts (AntennaPod, por ejemplo) y los artículos aparecerán como episodios. Cada día se convierten los nuevos.
 
 ### Comandos básicos
 
@@ -193,10 +197,10 @@ volumes:
   - ./config.json:/data/config/config.json # Configuración
 ```
 
-## Instalación con Docker Compose
+## Instalación
 
 ```bash
-cp .env.example .env && cp config.json.example_v3 config.json
+git clone https://github.com/volteret4/wallabag_rss_tts.git && cd wallabag_rss_tts && cp .env.example .env && cp config.json.example_v3 config.json
 ```
 
 Rellena `config.json` con tus credenciales (ver arriba).
@@ -207,7 +211,7 @@ Rellena `.env` (credenciales y carpetas de tu equipo) y arranca:
 docker compose up -d --build
 ```
 
-Los datos que genera (bases, cachés) se quedan en esta misma carpeta, fuera de git.
+La web se abre en <http://localhost:8759>. Los datos que genera (bases, cachés) se quedan en esta misma carpeta, fuera de git.
 
 ## Actualizaciones automáticas
 
